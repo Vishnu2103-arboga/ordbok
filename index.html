@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ordbok">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Ordbok</title>
+<style>
+  :root{--bg:#fff;--ink:#111;--muted:#777;--line:#e5e5e5;--accent:#005293;--warn:#b42318;--soft:#f4f4f4}
+  @media (prefers-color-scheme:dark){:root{--bg:#111;--ink:#eee;--muted:#999;--line:#2a2a2a;--accent:#6cb4ff;--warn:#ff7b6b;--soft:#1c1c1c}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  input,textarea,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;outline:none}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  .view{position:fixed;inset:0;display:none;flex-direction:column;background:var(--bg)}
+  .view.on{display:flex}
+  .top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;border-bottom:1px solid var(--line)}
+  .top h2{flex:1;margin:0;font-size:17px;font-weight:600}
+  .icon{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex:0 0 auto}
+  .icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .scroll{flex:1;overflow:auto;padding:0 16px 96px}
+  #q{font-size:17px}
+  /* bottom category bar */
+  .bar{display:flex;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}
+  .bar button{flex:1;padding:10px 0 12px;font-size:13px;color:var(--muted);text-align:center;border-top:2px solid transparent;margin-top:-1px}
+  .bar button.on{color:var(--ink);border-color:var(--ink);font-weight:600}
+  .bar .n{display:block;font-size:11px;font-weight:400}
+  .fab{position:absolute;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+  .fab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  #detail .fab,#form .fab{bottom:calc(20px + env(safe-area-inset-bottom))}
+  /* list */
+  .letter{color:var(--muted);font-size:13px;font-weight:600;margin:16px 0 0}
+  .e{padding:10px 0;border-bottom:1px solid var(--line)}
+  .sv{font-weight:600}
+  .s .sv{font-weight:500}
+  .en{color:var(--muted)}
+  .meta{color:var(--muted);font-size:12px;margin-top:2px}
+  .dup{color:var(--warn);font-size:12px;margin-left:6px;font-weight:400}
+  mark{background:none;color:var(--accent);font-weight:700}
+  .empty{color:var(--muted);text-align:center;padding:40px 0}
+  .btn{display:block;width:100%;border-radius:8px;padding:13px;font-weight:600;background:var(--accent);color:#fff;text-align:center}
+  .btn.plain{background:var(--soft);color:var(--ink)}
+  .btn.del{background:none;color:var(--warn);margin-top:10px}
+  .btn:disabled{opacity:.5}
+  /* detail */
+  .big{font-size:28px;font-weight:700;margin:22px 0 4px}
+  .big.s{font-size:22px;font-weight:600}
+  .def{font-size:18px}
+  .info{color:var(--muted);font-size:14px;margin-top:10px}
+  .info div{margin-top:3px}
+  h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:28px 0 0;font-weight:600}
+  .more{color:var(--accent);padding:12px 0;font-size:15px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chips button{border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:15px}
+  /* form */
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:16px 0 4px}
+  .seg button{flex:1;padding:9px 0;font-size:15px}
+  .seg button.on{background:var(--ink);color:var(--bg)}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
+  .keys{display:flex;gap:6px;margin-top:6px}
+  .keys button{border:1px solid var(--line);background:var(--soft);border-radius:6px;padding:4px 12px}
+  #warn{font-size:14px;margin-top:6px;min-height:20px}
+  #warn.bad{color:var(--warn)} #warn.maybe{color:#a16207} #warn.ok{color:#15803d}
+  details{margin-top:14px} summary{color:var(--accent);font-size:15px;padding:4px 0}
+  .tagpick{display:flex;flex-wrap:wrap;gap:6px}
+  .tagpick button{border:1px solid var(--line);border-radius:999px;font-size:14px;padding:5px 11px}
+  .tagpick button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .saveBtn{color:var(--accent);font-weight:600;padding:8px 10px}
+  #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;display:none;z-index:9;max-width:90%;text-align:center}
+  .note{color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+
+<!-- LIST -->
+<section class="view" id="list">
+  <div class="top">
+    <input id="q" type="search" placeholder="Search Swedish or English" autocomplete="off" autocapitalize="off">
+    <button class="icon" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="scroll" id="items"></div>
+  <button class="fab" id="addBtn" aria-label="Add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <nav class="bar" id="bar">
+    <button data-f="all" class="on">All<span class="n" id="n-all"></span></button>
+    <button data-f="word">Words<span class="n" id="n-word"></span></button>
+    <button data-f="sentence">Sentences<span class="n" id="n-sentence"></span></button>
+    <button data-f="expression">Expressions<span class="n" id="n-expression"></span></button>
+    <button data-f="dups" id="dupTab" style="display:none">Repeats<span class="n" id="n-dups"></span></button>
+  </nav>
+</section>
+
+<!-- DETAIL -->
+<section class="view" id="detail">
+  <div class="top">
+    <button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h2 id="dType"></h2>
+  </div>
+  <div class="scroll" id="dBody"></div>
+  <button class="fab" id="editBtn" aria-label="Edit"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+</section>
+
+<!-- ADD / EDIT -->
+<section class="view" id="form">
+  <div class="top">
+    <button class="icon back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h2 id="fTitle">New</h2>
+    <button class="saveBtn" id="save">Save</button>
+  </div>
+  <div class="scroll">
+    <div class="seg" id="seg"><button data-t="word" class="on">Word</button><button data-t="sentence">Sentence</button><button data-t="expression">Expression</button></div>
+    <label for="sv">Swedish</label>
+    <textarea id="sv" rows="1" autocapitalize="off"></textarea>
+    <div class="keys"><button data-k="å">å</button><button data-k="ä">ä</button><button data-k="ö">ö</button></div>
+    <div id="warn"></div>
+    <label for="en">English</label>
+    <textarea id="en" rows="1"></textarea>
+    <details id="more">
+      <summary>More (section, tags, also means, source)</summary>
+      <label for="section">Section</label>
+      <select id="section"></select>
+      <label>Tags</label>
+      <div class="tagpick" id="tagpick"></div>
+      <label for="alt">Also means</label>
+      <input id="alt">
+      <label for="source">Source</label>
+      <input id="source">
+    </details>
+    <button class="btn del" id="del" style="display:none">Delete</button>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="settings">
+  <div class="top">
+    <button class="icon back" id="setBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h2>Connect your Google Sheet</h2>
+  </div>
+  <div class="scroll">
+    <label for="url">Web app URL (ends with /exec)</label>
+    <input id="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off">
+    <label for="key">Secret key (the SECRET you set in Code.gs)</label>
+    <input id="key" type="password" autocapitalize="off">
+    <p class="note">Saved only on this phone.</p>
+    <button class="btn" id="connect">Connect</button>
+    <p class="note" id="setMsg"></p>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id);};
+
+  // ---------- backend ----------
+  var cfg=JSON.parse(localStorage.getItem('ordbok-cfg')||'{}');
+  function call(action){
+    var args=[].slice.call(arguments,1);
+    if(!cfg.url) return Promise.reject(new Error('Not connected'));
+    return fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:cfg.key,action:action,args:args})})
+      .then(function(r){ return r.json(); })
+      .then(function(r){ if(!r.ok) throw new Error(r.error); return r.result; },
+            function(err){ if(err instanceof TypeError) throw new Error('No internet, not saved'); throw err; });
+  }
+
+  // ---------- helpers ----------
+  var coll=new Intl.Collator('sv',{sensitivity:'base'});
+  function key(s){ return String(s||'').toLowerCase().replace(/[.,!?;:"'()\-–—…]/g,' ').replace(/\s+/g,' ').trim(); }
+  function toks(s){ return String(s||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); }
+  function esc(s){ return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function hi(text,q){ text=String(text||''); var i=q?text.toLowerCase().indexOf(q):-1; if(i<0) return esc(text);
+    return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+q.length))+'</mark>'+esc(text.slice(i+q.length)); }
+  // bold whole-word matches of the given words inside a sentence
+  function hiWords(text,words){ var set={}; words.forEach(function(w){set[w]=1;});
+    return String(text).split(/([^\p{L}\p{N}]+)/u).map(function(part){ return set[part.toLowerCase()]?'<mark>'+esc(part)+'</mark>':esc(part); }).join(''); }
+  function sortKey(s){ return String(s).replace(/^[^\p{L}]+/u,''); }
+  function toast(m){ var t=$('toast'); t.textContent=m; t.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(function(){t.style.display='none';},2400); }
+  function lev(a,b){ if(Math.abs(a.length-b.length)>2) return 9; var p=[],i,j; for(j=0;j<=b.length;j++)p[j]=j;
+    for(i=1;i<=a.length;i++){ var prev=p[0]; p[0]=i; for(j=1;j<=b.length;j++){ var t=p[j]; p[j]=Math.min(p[j]+1,p[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=t; } } return p[b.length]; }
+  function similar(k,x){ var xk=key(x.sv); if(!k||xk===k||k.length<3) return false; return lev(k,xk)<=(k.length>5?2:1); }
+
+  // ---------- state ----------
+  var data=JSON.parse(localStorage.getItem('ordbok')||'{"entries":[],"sections":[],"tags":[]}');
+  var entries=data.entries, sections=data.sections, tagList=data.tags;
+  var filter='all', current=null, editing=null, type='word', picked=[];
+  function store(){ localStorage.setItem('ordbok',JSON.stringify({entries:entries,sections:sections,tags:tagList})); }
+  function setData(d){ entries=d.entries||[]; sections=d.sections||[]; tagList=d.tags||[]; store(); renderList(); if(current) refreshDetail(); }
+  function find(id,t){ return entries.filter(function(x){return x.id===id&&x.type===t;})[0]; }
+  function secName(id){ var s=sections.filter(function(x){return x.id===id;})[0]; return s&&s.name?s.name:id; }
+  function normTag(t){ t=String(t).trim(); if(!t) return ''; var l=t.toLowerCase();
+    for(var i=0;i<tagList.length;i++){ var T=tagList[i]; if(T.toLowerCase()===l) return T;
+      var ini=T.split(/\s+/).map(function(w){return w[0];}).join('').toLowerCase(); if(ini.length>1&&ini===l) return T; }
+    return t.charAt(0).toUpperCase()+t.slice(1); }
+  function tagsOf(e){ return String(e.tags||'').split(/[,;]/).map(normTag).filter(Boolean); }
+  function counts(){ var m={}; entries.forEach(function(e){ var k=key(e.sv); m[k]=(m[k]||0)+1; }); return m; }
+
+  // ---------- navigation (phone back button works everywhere) ----------
+  var stack=['list'];
+  function show(v){ ['list','detail','form','settings'].forEach(function(n){ $(n).classList.toggle('on',n===v); }); }
+  function go(v){ stack.push(v); history.pushState({depth:stack.length},''); show(v); }
+  function back(){ history.back(); }
+  window.addEventListener('popstate',function(){ if(stack.length>1) stack.pop(); var v=stack[stack.length-1]; show(v);
+    if(v==='list'){ current=null; renderList(); } if(v==='detail') refreshDetail(); });
+  [].forEach.call(document.querySelectorAll('.back'),function(b){ b.addEventListener('click',back); });
+
+  // ---------- list ----------
+  function renderList(){
+    var q=$('q').value.trim().toLowerCase(), dc=counts();
+    var n={all:entries.length,word:0,sentence:0,expression:0,dups:0};
+    entries.forEach(function(e){ n[e.type]++; if(dc[key(e.sv)]>1) n.dups++; });
+    Object.keys(n).forEach(function(k){ $('n-'+k).textContent=n[k]; });
+    $('dupTab').style.display=n.dups?'':'none';
+    if(filter==='dups'&&!n.dups) setFilter('all');
+    var list=entries.filter(function(e){
+      if(filter==='dups'){ if(dc[key(e.sv)]<2) return false; } else if(filter!=='all'&&e.type!==filter) return false;
+      return !q || [e.sv,e.en,e.alt,tagsOf(e).join(' '),secName(e.section)].join(' ').toLowerCase().indexOf(q)>=0; });
+    if(q) list.sort(function(a,b){ function r(e){var s=e.sv.toLowerCase(),t=e.en.toLowerCase(); return s===q?0:s.indexOf(q)===0?1:t===q?2:t.indexOf(q)===0?3:4;}
+      return r(a)-r(b)||coll.compare(sortKey(a.sv),sortKey(b.sv)); });
+    else list.sort(function(a,b){ return coll.compare(sortKey(a.sv),sortKey(b.sv)); });
+    if(!list.length){
+      $('items').innerHTML=!cfg.url&&!entries.length?'<div class="empty">Not connected to your sheet yet.<br><br><button class="btn" id="goSet">Connect</button></div>'
+        : q?'<div class="empty">Not in your dictionary yet.<br><br><button class="btn" id="addQ">Add “'+esc($('q').value.trim())+'”</button></div>':'<div class="empty">Nothing here yet.</div>';
+      if($('addQ')) $('addQ').onclick=function(){ openForm(null,$('q').value.trim()); };
+      if($('goSet')) $('goSet').onclick=openSettings;
+      return;
+    }
+    var html='',last='';
+    list.forEach(function(e){
+      if(!q){ var L=(sortKey(e.sv)[0]||'#').toLocaleUpperCase('sv'); if(L!==last){ html+='<div class="letter">'+esc(L)+'</div>'; last=L; } }
+      var meta=[]; if(filter==='all'&&e.type!=='word') meta.push(e.type); if(e.alt) meta.push('also: '+esc(e.alt));
+      html+=row(e,q,dc,meta);
+    });
+    $('items').innerHTML=html;
+  }
+  function row(e,q,dc,meta,words){
+    return '<div class="e'+(e.type==='word'?'':' s')+'" data-id="'+esc(e.id)+'" data-type="'+e.type+'">'+
+      '<div class="sv">'+(words?hiWords(e.sv,words):hi(e.sv,q))+(dc&&dc[key(e.sv)]>1?'<span class="dup">×'+dc[key(e.sv)]+'</span>':'')+'</div>'+
+      (e.en?'<div class="en">'+hi(e.en,q)+'</div>':'')+(meta&&meta.length?'<div class="meta">'+meta.join(' · ')+'</div>':'')+'</div>';
+  }
+  function setFilter(f){ filter=f; [].forEach.call($('bar').children,function(b){b.classList.toggle('on',b.dataset.f===f);}); }
+  $('q').addEventListener('input',renderList);
+  $('bar').addEventListener('click',function(ev){ var b=ev.target.closest('button'); if(b){ setFilter(b.dataset.f); renderList(); $('items').scrollTop=0; } });
+  function openFromRow(ev){ var el=ev.target.closest('.e'); if(!el) return; var e=find(el.dataset.id,el.dataset.type); if(!e) return;
+    if(stack[stack.length-1]==='detail'){ current=e; history.replaceState({depth:stack.length},''); refreshDetail(); $('dBody').scrollTop=0; }
+    else openDetail(e); }
+  $('items').addEventListener('click',openFromRow);
+
+  // ---------- detail ----------
+  var LIMIT=4;
+  function openDetail(e){ current=e; refreshDetail(); go('detail'); $('dBody').scrollTop=0; }
+  function refreshDetail(){
+    var e=current&&find(current.id,current.type); if(!e){ return; } current=e;
+    $('dType').textContent=e.type.charAt(0).toUpperCase()+e.type.slice(1);
+    var tg=tagsOf(e), h='';
+    h+='<div class="big'+(e.type==='word'?'':' s')+'">'+esc(e.sv)+'</div>';
+    if(e.en) h+='<div class="def">'+esc(e.en)+'</div>';
+    var info=[]; if(e.alt) info.push('Also: '+esc(e.alt)); if(tg.length) info.push('Tags: '+tg.map(esc).join(', '));
+    if(e.section) info.push('Section: '+esc(secName(e.section))); if(e.source) info.push('Source: '+esc(e.source));
+    if(info.length) h+='<div class="info"><div>'+info.join('</div><div>')+'</div></div>';
+    var T=toks(e.sv), sentences=entries.filter(function(x){return x.type!=='word'&&!(x.id===e.id&&x.type===e.type);});
+    if(e.type==='word'){
+      var phrase=' '+T.join(' ')+' ';
+      var hits=sentences.filter(function(x){ return (' '+toks(x.sv).join(' ')+' ').indexOf(phrase)>=0; })
+        .sort(function(a,b){ return toks(a.sv).length-toks(b.sv).length; });
+      h+=section('Sentences with this word',hits,T,'None yet.');
+    } else {
+      var wordsIn=entries.filter(function(x){ return x.type==='word'&&T.indexOf(key(x.sv))>=0; });
+      var seen={}; wordsIn=wordsIn.filter(function(x){ var k=key(x.sv); if(seen[k]) return false; seen[k]=1; return true; })
+        .sort(function(a,b){ return T.indexOf(key(a.sv))-T.indexOf(key(b.sv)); });
+      if(wordsIn.length) h+='<h3>Words in this '+e.type+'</h3><div class="chips">'+wordsIn.map(function(w){
+        return '<button data-id="'+esc(w.id)+'" data-type="word" class="wchip">'+esc(w.sv)+' <span class="en">'+esc(w.en)+'</span></button>'; }).join('')+'</div>';
+      var mine={}; T.forEach(function(t){mine[t]=1;});
+      var sim=sentences.map(function(x){ var xt=toks(x.sv), shared=xt.filter(function(t,i){return mine[t]&&xt.indexOf(t)===i;}).length;
+          return {x:x,score:shared/Math.max(T.length,xt.length),shared:shared}; })
+        .filter(function(o){return o.shared>=1&&key(o.x.sv)!==key(e.sv);}).sort(function(a,b){return b.score-a.score;}).map(function(o){return o.x;});
+      h+=section('Similar sentences',sim,T,'None yet.');
+    }
+    $('dBody').innerHTML=h;
+  }
+  function section(title,list,words,emptyMsg){
+    var h='<h3>'+title+(list.length?' ('+list.length+')':'')+'</h3>';
+    if(!list.length) return h+'<p class="note">'+emptyMsg+'</p>';
+    h+='<div class="sentList">'+list.slice(0,LIMIT).map(function(x){return row(x,'',null,null,words);}).join('')+
+      '<div class="rest" style="display:none">'+list.slice(LIMIT).map(function(x){return row(x,'',null,null,words);}).join('')+'</div></div>';
+    if(list.length>LIMIT) h+='<button class="more">Show all '+list.length+'</button>';
+    return h;
+  }
+  $('dBody').addEventListener('click',function(ev){
+    var m=ev.target.closest('.more'); if(m){ var r=m.previousElementSibling.querySelector('.rest'); var open=r.style.display==='none';
+      r.style.display=open?'':'none'; m.textContent=open?'Show less':'Show all '+(r.children.length+LIMIT); return; }
+    var w=ev.target.closest('.wchip'); if(w){ var e=find(w.dataset.id,'word'); if(e){ current=e; refreshDetail(); $('dBody').scrollTop=0; } return; }
+    openFromRow(ev);
+  });
+  $('editBtn').addEventListener('click',function(){ openForm(current); });
+
+  // ---------- form ----------
+  function setType(t){ type=t; [].forEach.call($('seg').children,function(b){b.classList.toggle('on',b.dataset.t===t);}); }
+  function drawTags(){ $('tagpick').innerHTML=tagList.map(function(t){return '<button type="button" data-tag="'+esc(t)+'"'+(picked.indexOf(t)>=0?' class="on"':'')+'>'+esc(t)+'</button>';}).join('')+'<button type="button" data-new="1">+</button>'; }
+  function drawSections(sel){
+    var named=sections.filter(function(s){return s.name;});
+    if(sel&&!named.some(function(s){return s.id===sel;})) named.push({id:sel,name:sel});
+    $('section').innerHTML='<option value="">None</option>'+named.map(function(s){return '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>';}).join('')+'<option value="__new">New section…</option>';
+    $('section').value=sel||'';
+  }
+  function grow(t){ t.style.height='auto'; t.style.height=t.scrollHeight+'px'; }
+  function openForm(e,prefill){
+    editing=e||null;
+    $('fTitle').textContent=e?'Edit':'New';
+    $('sv').value=e?e.sv:(prefill||''); $('en').value=e?e.en:''; $('alt').value=e?e.alt:''; $('source').value=e?e.source:'';
+    setType(e?e.type:(filter==='sentence'||filter==='expression'?filter:(prefill&&prefill.indexOf(' ')>0?'sentence':'word')));
+    picked=e?tagsOf(e):[]; drawTags();
+    drawSections(e?e.section:(localStorage.getItem('ordbok-sec')||''));
+    $('more').open=!!(e&&(e.alt||e.source));
+    $('del').style.display=e?'':'none';
+    go('form'); checkDup(); grow($('sv')); grow($('en'));
+    if(!e) $('sv').focus();
+  }
+  function checkDup(){
+    var w=$('warn'), k=key($('sv').value);
+    if(!k){ w.className=''; w.textContent=''; return null; }
+    var others=entries.filter(function(x){return !editing||!(x.id===editing.id&&x.type===editing.type);});
+    var d=others.filter(function(x){return key(x.sv)===k;})[0];
+    if(d){ w.className='bad'; w.innerHTML='Already added'+(d.type!==type?' (as a '+d.type+')':'')+': <b>'+esc(d.sv)+'</b>'+(d.en?' = '+esc(d.en):''); return d; }
+    var s=others.filter(function(x){return similar(k,x);}).slice(0,3);
+    if(s.length){ w.className='maybe'; w.innerHTML='Similar: '+s.map(function(x){return '<b>'+esc(x.sv)+'</b>'+(x.en?' ('+esc(x.en)+')':'');}).join(', '); return null; }
+    w.className='ok'; w.textContent='New'; return null;
+  }
+  function save(){
+    var e={type:type,sv:$('sv').value.trim(),en:$('en').value.trim(),alt:$('alt').value.trim(),
+      section:$('section').value==='__new'?'':$('section').value,tags:picked.join(', '),source:$('source').value.trim()};
+    if(!e.sv){ $('sv').focus(); return; }
+    var d=checkDup();
+    if(d&&!confirm('“'+d.sv+'” is already in your dictionary. Save anyway?')) return;
+    if(e.section) localStorage.setItem('ordbok-sec',e.section);
+    $('save').disabled=true;
+    var p, old=editing;
+    if(old){ e.id=old.id; p=call('updateEntry',e,old.type).then(function(u){ entries=entries.map(function(x){return x.id===old.id&&x.type===old.type?u:x;}); current=u; toast('Saved'); }); }
+    else p=call('addEntry',e).then(function(a){ entries.push(a); toast('Added “'+a.sv+'”'); });
+    p.then(function(){ store(); renderList(); back(); },function(err){ toast(err.message||String(err)); })
+     .then(function(){ $('save').disabled=false; });
+  }
+  function del(){
+    var old=editing; if(!old||!confirm('Delete “'+old.sv+'”?')) return;
+    call('deleteEntry',old.id,old.type).then(function(){
+      entries=entries.filter(function(x){return !(x.id===old.id&&x.type===old.type);}); store(); current=null; toast('Deleted');
+      history.go(stack[stack.length-2]==='detail'?-2:-1); },
+      function(err){ toast(err.message||String(err)); });
+  }
+  $('addBtn').addEventListener('click',function(){ openForm(null,$('q').value.trim()); });
+  $('save').addEventListener('click',save);
+  $('del').addEventListener('click',del);
+  $('seg').addEventListener('click',function(ev){ if(ev.target.dataset.t){ setType(ev.target.dataset.t); checkDup(); } });
+  $('sv').addEventListener('input',function(){ grow(this); checkDup(); });
+  $('en').addEventListener('input',function(){ grow(this); });
+  $('tagpick').addEventListener('click',function(ev){ var b=ev.target.closest('button'); if(!b) return;
+    if(b.dataset.new){ var t=prompt('New tag'); if(t&&t.trim()){ t=normTag(t); if(tagList.indexOf(t)<0) tagList.push(t); if(picked.indexOf(t)<0) picked.push(t); } }
+    else { var i=picked.indexOf(b.dataset.tag); if(i>=0) picked.splice(i,1); else picked.push(b.dataset.tag); }
+    drawTags(); });
+  $('section').addEventListener('change',function(){ if(this.value!=='__new') return; var name=prompt('Section name');
+    if(!name||!name.trim()){ this.value=''; return; }
+    call('addSection',name.trim()).then(function(s){ sections.push(s); store(); drawSections(s.id); },function(err){ toast(err.message); $('section').value=''; }); });
+  var keys=document.querySelector('.keys');
+  keys.addEventListener('mousedown',function(ev){ ev.preventDefault(); });
+  keys.addEventListener('click',function(ev){ var k=ev.target.dataset.k; if(!k) return; var t=$('sv'),a=t.selectionStart,b=t.selectionEnd;
+    t.value=t.value.slice(0,a)+k+t.value.slice(b); t.selectionStart=t.selectionEnd=a+1; t.focus(); grow(t); checkDup(); });
+
+  // ---------- settings ----------
+  function openSettings(){ $('url').value=cfg.url||''; $('key').value=cfg.key||''; $('setMsg').textContent=''; go('settings'); }
+  $('settingsBtn').addEventListener('click',openSettings);
+  $('connect').addEventListener('click',function(){
+    var url=$('url').value.trim(), k=$('key').value;
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(url)){ $('setMsg').textContent='That URL should start with https://script.google.com/macros/s/ and end with /exec'; return; }
+    var oldCfg=cfg; cfg={url:url,key:k}; $('setMsg').textContent='Connecting…'; $('connect').disabled=true;
+    call('getData').then(function(d){ localStorage.setItem('ordbok-cfg',JSON.stringify(cfg)); setData(d); toast('Connected: '+d.entries.length+' entries'); back(); },
+      function(err){ cfg=oldCfg; $('setMsg').textContent='Could not connect: '+(err.message||err); })
+      .then(function(){ $('connect').disabled=false; });
+  });
+
+  // ---------- start ----------
+  history.replaceState({depth:1},''); show('list'); renderList();
+  if(cfg.url) call('getData').then(setData,function(){ toast('Offline: showing your saved copy'); });
+  else openSettings();
+  // refresh when you come back to the app
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&cfg.url&&stack[stack.length-1]!=='form') call('getData').then(setData,function(){}); });
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
