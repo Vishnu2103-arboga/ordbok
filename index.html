@@ -570,13 +570,29 @@ function deleteLocal(old){
 
 /* ---------- navigation (phone back works everywhere) ---------- */
 var stack=['main'], VIEWS=['main','detail','form','settings','session','quiz'];
+/* Back navigation.
+   Android's back gesture is handled with CloseWatcher where Chrome supports it: every screen you open
+   registers one, and the gesture closes the top screen instead of leaving the app. Older browsers fall
+   back to browser history. Nothing here adds history entries without a tap, which Chrome would skip. */
+var USE_CW=typeof window.CloseWatcher==='function', watchers=[];
 function show(v){ VIEWS.forEach(function(n){ $(n).classList.toggle('on',n===v); }); }
-function go(v){ stack.push(v); history.pushState({d:stack.length},''); show(v); }
-function back(){ history.back(); }
+function afterPop(){ var v=stack[stack.length-1]; show(v); if(v==='main'){ current=null; refreshAll(); } if(v==='detail') renderDetail(); }
+function popView(){ if(stack.length>1) stack.pop(); afterPop(); }
+function go(v){
+  stack.push(v); show(v);
+  if(USE_CW){ try{ var w=new CloseWatcher(); w.onclose=function(){ var i=watchers.indexOf(w); if(i>=0) watchers.splice(i,1); popView(); }; watchers.push(w); return; }catch(e){ USE_CW=false; } }
+  history.pushState({d:stack.length},'');
+}
+function back(){
+  if(stack.length<=1) return;
+  if(USE_CW&&watchers.length){ watchers[watchers.length-1].close(); return; }
+  history.back();
+}
+function backN(n){ if(USE_CW){ for(var i=0;i<n;i++) back(); } else history.go(-n); }
 window.addEventListener('popstate',function(){
-  if($('qa').classList.contains('open')){ closeQA(); history.pushState({d:stack.length},''); return; }
-  if(stack.length>1) stack.pop(); var v=stack[stack.length-1]; show(v);
-  if(v==='main'){ current=null; refreshAll(); } if(v==='detail') renderDetail();
+  if($('qa').classList.contains('open')) closeQA(true);
+  if(USE_CW) return;
+  popView();
 });
 [].forEach.call(document.querySelectorAll('.back'),function(b){ b.addEventListener('click',back); });
 
@@ -711,12 +727,14 @@ $('editBtn').addEventListener('click',function(){ openForm(current); });
 
 /* ---------- quick add for missing words ---------- */
 var qaWord='', qaDone=null;
-function openQA(w,done){ qaWord=w; qaDone=done; $('qaWord').textContent=w; $('qaEn').value=''; $('qaForms').value=''; $('qaSuggest').innerHTML='';
+function openQA(w,done){ if(USE_CW){ try{ qaWatcher=new CloseWatcher(); qaWatcher.onclose=function(){ closeQA(true); }; }catch(e){ qaWatcher=null; } }
+  qaWord=w; qaDone=done; $('qaWord').textContent=w; $('qaEn').value=''; $('qaForms').value=''; $('qaSuggest').innerHTML='';
   suggestMeaning(w,function(t){ if(qaWord!==w||$('qaEn').value) return; $('qaSuggest').innerHTML=ICON.link+'<span>Suggestion: <b>'+esc(t)+'</b> · <button class="use" style="color:var(--primary);font-weight:700;text-decoration:underline">Use</button></span>'; });
   $('qaBg').style.display='block'; requestAnimationFrame(function(){ $('qa').classList.add('open'); }); setTimeout(function(){ $('qaEn').focus(); },220); }
-function closeQA(){ $('qa').classList.remove('open'); $('qaBg').style.display='none'; }
-$('qaBg').addEventListener('click',closeQA);
-$('qaCancel').addEventListener('click',closeQA);
+var qaWatcher=null;
+function closeQA(fromWatcher){ $('qa').classList.remove('open'); $('qaBg').style.display='none'; if(qaWatcher&&fromWatcher!==true){ var w=qaWatcher; qaWatcher=null; w.destroy(); } else qaWatcher=null; }
+$('qaBg').addEventListener('click',function(){ closeQA(); });
+$('qaCancel').addEventListener('click',function(){ closeQA(); });
 $('qaSuggest').addEventListener('click',function(ev){ if(ev.target.closest('.use')){ $('qaEn').value=$('qaSuggest').querySelector('b').textContent; $('qaSuggest').innerHTML=''; } });
 $('qaSave').addEventListener('click',function(){
   var e={type:'word',sv:qaWord,en:$('qaEn').value.trim(),forms:$('qaForms').value.trim(),alt:'',source:'',tags:'',section:localStorage.getItem('ordbok-sec')||''};
@@ -786,7 +804,7 @@ function save(){
 function del(){
   var old=editing; if(!old||!confirm('Delete “'+old.sv+'”?')) return;
   deleteLocal(old); current=null; toast('Deleted'); renderList(); renderBadges();
-  history.go(stack[stack.length-2]==='detail'?-2:-1);
+  backN(stack[stack.length-2]==='detail'?2:1);
 }
 $('save').addEventListener('click',save);
 $('del').addEventListener('click',del);

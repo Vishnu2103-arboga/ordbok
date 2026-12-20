@@ -1,5 +1,5 @@
 // Keeps the app itself on the phone so it opens without internet. Your data is cached by the app separately.
-var CACHE = 'ordbok-v6';
+var CACHE = 'ordbok-v7';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'sv-words.txt'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
